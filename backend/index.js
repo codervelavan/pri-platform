@@ -1,4 +1,5 @@
 import express from "express";
+import { pathToFileURL } from "node:url";
 import cors from "cors";
 import dotenv from "dotenv";
 import Groq from "groq-sdk";
@@ -8,7 +9,7 @@ import jwt from "jsonwebtoken";
 import multer from "multer";
 import { v2 as cloudinary } from "cloudinary";
 import { Readable } from "stream";
-import pdfParse from "pdf-parse/lib/pdf-parse.js";
+import { extractPdfText } from "./pdfText.js";
 import fetch from "node-fetch";
 import pool from "./db.js";
 import { requireAuth, requireAdmin, optionalAuth } from "./authMiddleware.js";
@@ -385,7 +386,7 @@ app.get("/dashboard", (req, res) => {
   });
 });
 
-app.listen(PORT, () => console.log(`PRI Backend running on http://localhost:${PORT}`));
+// The listener is started after all routes are registered.
 
 // ═══════════════════════════════════════════════════════════════════
 // CAREER INTELLIGENCE — 4-Agent Pipeline
@@ -609,8 +610,7 @@ app.post("/resume/upload", requireAuth, upload.single("resume"), async (req, res
     // Extract text from PDF buffer directly (no fetch needed)
     let extractedText = "";
     try {
-      const parsed = await pdfParse(req.file.buffer);
-      extractedText = parsed.text;
+      extractedText = await extractPdfText(req.file.buffer);
       console.log("✓ PDF text extracted:", extractedText.length, "chars");
     } catch (e) { console.warn("PDF parse warning:", e.message); }
 
@@ -1108,3 +1108,8 @@ app.post("/resume/generate", requireAuth, async (req, res) => {
     res.json(resumeData);
   } catch (err) { console.error("Resume gen error:", err); res.status(500).json({ error: err.message }); }
 });
+
+export default app;
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  app.listen(PORT, () => console.log(`PRI Backend running on http://localhost:${PORT}`));
+}
